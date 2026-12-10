@@ -16,6 +16,26 @@ inputs:
 runs:
   using: "composite"
   steps:
+    - name: Install build dependencies (Linux i386)
+      if: runner.os == 'Linux' && inputs.cpu == 'i386'
+      shell: ${{ inputs.shell }}
+      run: |
+        sudo dpkg --add-architecture i386
+        sudo apt-get update -qq
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -yq \
+          gcc-multilib g++-multilib libssl-dev:i386
+        mkdir -p external/bin
+        cat << EOF > external/bin/gcc
+        #!/bin/bash
+        exec $(command -v gcc) -m32 "\$@"
+        EOF
+        cat << EOF > external/bin/g++
+        #!/bin/bash
+        exec $(command -v g++) -m32 "\$@"
+        EOF
+        chmod 755 external/bin/gcc external/bin/g++
+        echo '${{ github.workspace }}/external/bin' >> "$GITHUB_PATH"
+
     # The runner VM lives for one job; real-time scans slow every compiler file write.
     - name: Disable Defender real-time scanning (Windows)
       if: runner.os == 'Windows'
@@ -79,6 +99,13 @@ runs:
           ;;
         'arm64')
           PLATFORM=arm64
+          ;;
+        'i386')
+          if [[ '${{ runner.os }}' != 'Linux' ]]; then
+            echo "i386 is only supported on Linux" >&2
+            exit 1
+          fi
+          PLATFORM=x86
           ;;
         *)
           echo "unsupported cpu: ${{ inputs.cpu }}" >&2
