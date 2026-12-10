@@ -16,6 +16,13 @@ inputs:
 runs:
   using: "composite"
   steps:
+    # The runner VM lives for one job; real-time scans slow every compiler file write.
+    - name: Disable Defender real-time scanning (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      continue-on-error: true
+      run: Set-MpPreference -DisableRealtimeMonitoring $true
+
     - name: MSYS2 (Windows amd64)
       if: inputs.os == 'Windows' && inputs.cpu == 'amd64'
       uses: msys2/setup-msys2@v2
