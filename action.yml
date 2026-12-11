@@ -76,8 +76,6 @@ runs:
 
     - name: Save Nim DLLs dependencies (Windows) to cache
       if: >
-        github.event_name == 'push' &&
-        github.ref == 'refs/heads/master' &&
         inputs.os == 'Windows' &&
         steps.windows-dlls-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v5
@@ -201,10 +199,7 @@ runs:
         mv "$tmpdir/nim" "${{ github.workspace }}/nim"
 
     - name: Save Nim to cache
-      if: >
-        github.event_name == 'push' &&
-        github.ref == 'refs/heads/master' &&
-        steps.nim-cache.outputs.cache-hit != 'true'
+      if: steps.nim-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v5
       continue-on-error: true
       with:

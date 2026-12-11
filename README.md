@@ -33,7 +33,7 @@ On Windows amd64, the action sets up MSYS2 and its toolchain. Windows builds als
 
 The action resolves `nim_ref` to a commit before checking the cache, and builds that exact commit. This keeps cached builds current when a branch moves. A `./` path such as `./vendor/nim` resolves to the commit pinned by the parent repository's `HEAD`, including for nested submodules. Check out parent submodules first (for example, with `submodules: recursive` in `actions/checkout`). The build script fetches the resolved commit from `nim-lang/Nim`, so that commit must exist there.
 
-If `nimble_ref` is omitted, the build script chooses the Nimble version. The Nim cache key includes the OS, CPU, resolved Nim commit, Nimble ref, and optional `cache_nonce` environment variable. The Windows DLL cache uses the key `dlls`. Cache saves are attempted only on push events to the **calling repository's `master` branch**; cache restores can occur on other branches subject to GitHub Actions cache access rules.
+If `nimble_ref` is omitted, the build script chooses the Nimble version. The Nim cache key includes the OS, CPU, resolved Nim commit, Nimble ref, and optional `cache_nonce` environment variable. The Windows DLL cache uses the key `dlls`. Cache saves are attempted on cache misses; cache availability is subject to GitHub Actions cache access rules.
 
 ## License
 
