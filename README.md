@@ -25,13 +25,13 @@ Use a commit SHA instead of `main` for a stable, pinned version. The action buil
 | --- | --- | --- |
 | `os` | Operating system to build for; pass `runner.os` (Linux, macOS, or Windows). | Required |
 | `cpu` | Target CPU: `amd64` or `arm64`. | `amd64` |
-| `nim_ref` | Nim version or ref to build. | `v2.2.6` |
+| `nim_ref` | Version, branch, tag, or commit in `nim-lang/Nim` to build. | `v2.2.6` |
 | `nimble_ref` | Nimble commit or ref to build. | Build script default |
 | `shell` | Shell used to run commands. | `bash --noprofile --norc -e -o pipefail` |
 
 On Windows amd64, the action sets up MSYS2 and its toolchain. Windows builds also download DLL dependencies into `external/dlls`. Other platforms need the build tools and utilities required by the build script available on the runner.
 
-If `nimble_ref` is omitted, the build script chooses the Nimble version. The Nim cache key includes the OS, CPU, Nim ref, Nimble ref, and optional `cache_nonce` environment variable. The Windows DLL cache uses the key `dlls`. Cache saves are attempted only on push events to the **calling repository's `master` branch**; cache restores can occur on other branches subject to GitHub Actions cache access rules.
+The action resolves `nim_ref` to a commit in `nim-lang/Nim` before checking the cache, and builds that exact commit. This keeps cached builds current when a branch moves. If `nimble_ref` is omitted, the build script chooses the Nimble version. The Nim cache key includes the OS, CPU, resolved Nim commit, Nimble ref, and optional `cache_nonce` environment variable. The Windows DLL cache uses the key `dlls`. Cache saves are attempted only on push events to the **calling repository's `master` branch**; cache restores can occur on other branches subject to GitHub Actions cache access rules.
 
 ## License
 
