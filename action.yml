@@ -9,6 +9,9 @@ inputs:
   nim_ref:
     description: "Nim version"
     default: "v2.2.6"
+  nimble_ref:
+    description: "Nimble commit or ref to build; defaults to the Nim build script's choice"
+    default: ""
   shell:
     description: "Shell to run commands in"
     default: "bash --noprofile --norc -e -o pipefail"
@@ -138,11 +141,13 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: '${{ github.workspace }}/nim'
-        key: ${{ inputs.os }}-${{ inputs.cpu }}-nim-${{ inputs.nim_ref }}-slim-cache-${{ env.cache_nonce }}-${{ env.NIMBLE_COMMIT }}
+        key: ${{ inputs.os }}-${{ inputs.cpu }}-nim-${{ inputs.nim_ref }}-slim-cache-${{ env.cache_nonce }}-${{ inputs.nimble_ref }}
 
     - name: Build Nim and Nimble
       shell: ${{ inputs.shell }}
       if: ${{ steps.nim-cache.outputs.cache-hit != 'true' }}
+      env:
+        NIMBLE_COMMIT: ${{ inputs.nimble_ref }}
       run: |
         # We don't want partial matches of the cache restored
         rm -rf nim
