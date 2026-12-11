@@ -54,7 +54,8 @@ runs:
 
     - name: Validate Windows toolchain
       if: inputs.os == 'Windows'
-      shell: ${{ inputs.shell }}
+      # The caller's shell may be msys2, which is installed in the next step.
+      shell: bash
       env:
         WINDOWS_TOOLCHAIN: ${{ inputs.windows_toolchain }}
       run: |
