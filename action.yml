@@ -7,7 +7,7 @@ inputs:
     description: "CPU to build for"
     default: "amd64"
   nim_ref:
-    description: "Nim version, branch, tag, or commit in nim-lang/Nim"
+    description: "Nim version, branch, tag, commit, or ./ path to a pinned submodule"
     default: "v2.2.6"
   nimble_ref:
     description: "Nimble commit or ref to build; defaults to the Nim build script's choice"
@@ -143,13 +143,28 @@ runs:
         NIM_REF: ${{ inputs.nim_ref }}
       with:
         script: |
-          const { data } = await github.rest.repos.getCommit({
-            owner: 'nim-lang',
-            repo: 'Nim',
-            ref: process.env.NIM_REF,
-          });
-          core.info(`Resolved ${process.env.NIM_REF} to ${data.sha}`);
-          core.setOutput('sha', data.sha);
+          const ref = process.env.NIM_REF;
+          let sha;
+          if (ref.startsWith('./')) {
+            const path = require('path');
+            const result = await exec.getExecOutput('git', [
+              '-C', path.dirname(ref),
+              'rev-parse', `HEAD:./${path.basename(ref)}`,
+            ]);
+            sha = result.stdout.trim();
+          } else {
+            const { data } = await github.rest.repos.getCommit({
+              owner: 'nim-lang',
+              repo: 'Nim',
+              ref,
+            });
+            sha = data.sha;
+          }
+          if (!/^[0-9a-f]{40}$/i.test(sha)) {
+            throw new Error(`Could not resolve Nim ref ${ref} to a commit SHA`);
+          }
+          core.info(`Resolved ${ref} to ${sha}`);
+          core.setOutput('sha', sha);
 
     - name: Restore Nim from cache
       id: nim-cache
