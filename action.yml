@@ -10,8 +10,14 @@ inputs:
     description: "Nim version, branch, tag, commit, or ./ path to a pinned submodule"
     default: "v2.2.6"
   nimble_ref:
-    description: "Nimble commit or ref to build; defaults to the Nim build script's choice"
+    description: "Nimble commit or ref to build; defaults to Nim's bundled Nimble"
     default: ""
+  windows_toolchain:
+    description: "Windows toolchain: msys2 or llvm-mingw"
+    default: "msys2"
+  llvm_mingw_version:
+    description: "LLVM MinGW release version (when windows_toolchain is llvm-mingw)"
+    default: "20261020"
   shell:
     description: "Shell to run commands in"
     default: "bash --noprofile --norc -e -o pipefail"
@@ -46,8 +52,23 @@ runs:
       continue-on-error: true
       run: Set-MpPreference -DisableRealtimeMonitoring $true
 
+    - name: Validate Windows toolchain
+      if: inputs.os == 'Windows'
+      shell: ${{ inputs.shell }}
+      env:
+        WINDOWS_TOOLCHAIN: ${{ inputs.windows_toolchain }}
+      run: |
+        case "$WINDOWS_TOOLCHAIN" in
+          msys2|llvm-mingw) ;;
+          *) echo "Unsupported Windows toolchain: $WINDOWS_TOOLCHAIN" >&2; exit 1 ;;
+        esac
+        if [[ '${{ inputs.cpu }}' != 'amd64' ]]; then
+          echo 'Windows builds currently support only amd64' >&2
+          exit 1
+        fi
+
     - name: MSYS2 (Windows amd64)
-      if: inputs.os == 'Windows' && inputs.cpu == 'amd64'
+      if: inputs.os == 'Windows' && inputs.cpu == 'amd64' && inputs.windows_toolchain == 'msys2'
       uses: msys2/setup-msys2@v2
       with:
         path-type: inherit
@@ -55,6 +76,31 @@ runs:
           base-devel
           git
           mingw-w64-x86_64-toolchain
+
+    - name: Restore LLVM MinGW from cache
+      if: inputs.os == 'Windows' && inputs.windows_toolchain == 'llvm-mingw'
+      id: llvm-mingw-cache
+      uses: actions/cache@v5
+      with:
+        path: external/mingw-${{ inputs.cpu }}
+        key: llvm-mingw-${{ inputs.llvm_mingw_version }}-${{ inputs.cpu }}
+
+    - name: Install LLVM MinGW
+      if: inputs.os == 'Windows' && inputs.windows_toolchain == 'llvm-mingw' && steps.llvm-mingw-cache.outputs.cache-hit != 'true'
+      shell: ${{ inputs.shell }}
+      env:
+        LLVM_MINGW_VERSION: ${{ inputs.llvm_mingw_version }}
+      run: |
+        mkdir -p external/mingw-${{ inputs.cpu }}
+        url="https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW_VERSION/llvm-mingw-$LLVM_MINGW_VERSION-ucrt-x86_64.zip"
+        curl -fL "$url" -o "$RUNNER_TEMP/llvm-mingw.zip"
+        7z x -y "$RUNNER_TEMP/llvm-mingw.zip" -o"$RUNNER_TEMP/llvm-mingw"
+        mv "$RUNNER_TEMP"/llvm-mingw/*/* external/mingw-${{ inputs.cpu }}/
+
+    - name: Add LLVM MinGW to PATH
+      if: inputs.os == 'Windows' && inputs.windows_toolchain == 'llvm-mingw'
+      shell: ${{ inputs.shell }}
+      run: echo '${{ github.workspace }}/external/mingw-${{ inputs.cpu }}/bin' >> "$GITHUB_PATH"
 
     - name: Restore Nim DLLs dependencies (Windows) from cache
       if: inputs.os == 'Windows'
@@ -126,7 +172,9 @@ runs:
           ;;
         'Windows')
           ncpu=$NUMBER_OF_PROCESSORS
-          MAKE_CMD="mingw32-make"
+          if [[ '${{ inputs.windows_toolchain }}' == 'msys2' ]]; then
+            MAKE_CMD="mingw32-make"
+          fi
           ;;
         esac
         [[ -z "$ncpu" || $ncpu -le 0 ]] && ncpu=1
@@ -169,7 +217,7 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: '${{ github.workspace }}/nim'
-        key: ${{ inputs.os }}-${{ inputs.cpu }}-nim-${{ steps.nim-commit.outputs.sha }}-slim-cache-${{ env.cache_nonce }}-${{ inputs.nimble_ref }}
+        key: ${{ inputs.os }}-${{ inputs.cpu }}-nim-${{ steps.nim-commit.outputs.sha }}-slim-cache-${{ env.cache_nonce }}-${{ inputs.nimble_ref }}-${{ inputs.os == 'Windows' && inputs.windows_toolchain || 'default' }}-${{ inputs.os == 'Windows' && inputs.windows_toolchain == 'llvm-mingw' && inputs.llvm_mingw_version || '' }}
 
     - name: Build Nim and Nimble
       shell: ${{ inputs.shell }}
